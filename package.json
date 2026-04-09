@@ -1,0 +1,16 @@
+{
+  "name": "salespilot-crm",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev:web": "npm run dev -w @crm/web",
+    "dev:api": "npm run dev -w @crm/api",
+    "build": "npm run build -w @crm/web && npm run build -w @crm/api",
+    "lint": "npm run lint -w @crm/web && npm run lint -w @crm/api",
+    "test": "npm run test -w @crm/web && npm run test -w @crm/api"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

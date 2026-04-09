@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  manager
+  viewer
+}
+
+enum LeadStatus {
+  new
+  contacted
+  qualified
+  unqualified
+}
+
+enum DealStage {
+  new
+  qualified
+  proposal
+  won
+  lost
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole @default(viewer)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  refreshTokens RefreshToken[]
+  leads         Lead[]       @relation("LeadOwner")
+  contacts      Contact[]    @relation("ContactOwner")
+  deals         Deal[]       @relation("DealOwner")
+  auditLogs     AuditLog[]   @relation("AuditActor")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  fullName     String
+  email        String?
+  company      String?
+  phone        String?
+  source       String?
+  status       LeadStatus @default(new)
+  followUpAt   DateTime?
+  assignedToId String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  assignedTo User?      @relation("LeadOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  contacts   Contact[]
+  deals      Deal[]
+
+  @@index([status])
+  @@index([followUpAt])
+  @@index([createdAt])
+}
+
+model Contact {
+  id           String   @id @default(cuid())
+  leadId       String?
+  fullName     String
+  email        String?
+  phone        String?
+  title        String?
+  assignedToId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  lead       Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  assignedTo User?   @relation("ContactOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  deals      Deal[]
+
+  @@index([leadId])
+  @@index([createdAt])
+}
+
+model Deal {
+  id           String    @id @default(cuid())
+  leadId       String?
+  contactId    String?
+  name         String
+  value        Decimal   @db.Decimal(12, 2)
+  stage        DealStage @default(new)
+  closeDate    DateTime?
+  assignedToId String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  lead       Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contact    Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  assignedTo User?      @relation("DealOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities Activity[]
+
+  @@index([stage])
+  @@index([closeDate])
+  @@index([createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  dealId    String
+  type      String
+  note      String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  changes    Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
